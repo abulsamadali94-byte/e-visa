@@ -1,48 +1,128 @@
-# Passline
+﻿# Document Information Demo (Mobile-First)
 
-A demo visa-check app: type a serial number on the first page and you land on a result page showing the holder, visa type, issuing office, dates and a valid / expired / revoked status. English and Albanian included.
+Mobile-first demo web page that shows document information, generates a real QR code for the document URL, and opens an existing demo PDF on a dynamic route.
 
-> **Demo only.** All people, numbers and offices are fictional. This is not an official service and is not affiliated with any government.
+> **DEMO ONLY:** This project displays a visible `DEMO — NOT AN OFFICIAL DOCUMENT` notice. It is not a government service and must not be used as real verification.
 
-Stack: **React 18 + Vite** (client) and **Node.js + Express** (API).
+## What it does
 
-## Requirements
-- Node.js 18 or newer
+- Mobile-first document information page (`/`)
+- Real QR code generated from the current site domain + configured document number
+- `HAP DOKUMENTIN` button opens the same URL as the QR code
+- Dynamic document route: `/:numberOfVisa` (example: `/ALB10026998`)
+- PDF viewer page for the mapped demo PDF
+- Safe document-number to PDF mapping (no direct URL-to-filesystem path usage)
+- Clean "Document not found" page for unknown numbers
 
-## Quick start
+## Configure the document
+
+Edit `client/src/lib/documentConfig.js`:
+
+- `numberOfVisa` - used in the QR/link route
+- `fullName`, `visaType`, `serialNumber`, `institution`
+- `documentPdfMap` - safe mapping of document number to PDF file in `client/public/documents/`
+
+The QR URL is generated as:
+
+```js
+const documentUrl = `${window.location.origin}/${encodeURIComponent(numberOfVisa)}`;
+```
+
+## Local run
+
 ```bash
-npm run install:all   # installs root, server and client dependencies
-npm run dev           # API on :4000, React app on http://localhost:5173
+npm run install:all
+npm run dev
 ```
-Open http://localhost:5173 and try `1`, `2` or `3` (or `DEMO-0001`, …).
 
-## Production-style run
+- Frontend (dev): http://localhost:5173
+- API/server: http://localhost:4000
+
+## Production run (same as Render)
+
 ```bash
-npm run build         # builds client/dist
-npm start             # Express serves the API and the built app on http://localhost:4000
-```
-Set `PORT` to change the port.
-
-## Project layout
-```
-server/
-  src/index.js          Express app (helmet, rate limit, static serving)
-  src/routes/visas.js   GET /api/visas/:serial
-  src/lib/serial.js     Serial normalisation ("1" -> "DEMO-0001")
-  src/data/records.js   Fictional sample data (swap for a real source)
-  test/                 node:test unit tests (npm test)
-client/
-  src/pages/            CheckPage (page 1), ResultPage (page 2)
-  src/components/       LanguageToggle, StatusBadge
-  src/i18n.jsx          EN / SQ strings
-  src/lib/api.js        fetch wrapper
+npm run install:all
+npm run build
+npm start
 ```
 
-## API
-`GET /api/visas/:serial`
-- `200` → `{ serial, holder, visaType, status, issuedOn, expiresOn, office: { en, sq } }`
-- `400` → `{ "error": "invalid_serial" }`
-- `404` → `{ "error": "not_found" }`
+The Express server serves the built React app and the PDF/document routes on one port.
 
-## Next steps for a real deployment
-Replace `server/src/data/records.js` with a database or an authorised data source, add authentication for officers, audit logging, and HTTPS. Apply the customer's own branding.
+## Upload to GitHub
+
+1. Create a new GitHub repository (empty).
+2. In this project folder:
+
+```bash
+git add .
+git commit -m "Prepare mobile-first demo for deployment"
+git branch -M main
+git remote add origin https://github.com/<YOUR-USER>/<YOUR-REPO>.git
+git push -u origin main
+```
+
+If this repo already has a remote, just commit and push.
+
+## Deploy on Render (recommended: Web Service)
+
+This project should be deployed as a **Render Web Service** (Node/Express), because Express handles the SPA route refresh and host rules.
+
+1. Push the project to GitHub.
+2. In Render: **New +** -> **Web Service**.
+3. Connect your GitHub repo.
+4. Use these settings:
+   - **Runtime:** Node
+   - **Build Command:** `npm run install:all && npm run build`
+   - **Start Command:** `npm start`
+   - **Health Check Path:** `/api/health`
+5. Add environment variable (optional, see below):
+   - `PUBLIC_HOSTS` = `your-public-subdomain.example.com`
+6. Deploy.
+
+Render will provide a URL like `https://your-service.onrender.com`.
+
+## Make the main domain NOT public, but subdomain public
+
+Use this setup:
+
+### 1) DNS / domains (recommended)
+- Attach **only the public subdomain** to the Render service (example: `documents.example.com`).
+- Do **not** attach the main domain (`example.com` / `www.example.com`) to this Render service.
+- Point the main domain somewhere else (or leave it not serving this app).
+
+This is the cleanest way to keep the main domain from serving this project.
+
+### 2) App-level protection (recommended extra)
+Set the `PUBLIC_HOSTS` environment variable on Render to the allowed public host(s):
+
+```text
+PUBLIC_HOSTS=documents.example.com
+```
+
+You can allow multiple hosts (comma-separated):
+
+```text
+PUBLIC_HOSTS=documents.example.com,your-service.onrender.com
+```
+
+How it works:
+- Requests to allowed hosts are served normally.
+- Requests to other hosts (including a main domain pointed to the same service) return `404 Not found`.
+- `/api/health` remains available for Render health checks.
+
+Important:
+- If you set `PUBLIC_HOSTS`, include every host you want to work (including the Render `*.onrender.com` URL if you still want it public).
+- If `PUBLIC_HOSTS` is empty, all hosts are allowed (useful for local development).
+
+## After deploy
+
+- Open the public subdomain (example: `https://documents.example.com/`)
+- Confirm the QR code points to `https://documents.example.com/ALB10026998` (or your configured number)
+- Scan the QR on a phone and confirm it opens the PDF page
+- Test direct refresh on `/ALB10026998` (should work)
+
+## Notes
+
+- The PDF is a demo placeholder: `client/public/documents/sample-document.pdf`
+- Replace it with your real PDF and update `documentPdfMap` in `client/src/lib/documentConfig.js`
+- The old visa-check API routes are still present under `/api`, but the main UI is the mobile document page.
